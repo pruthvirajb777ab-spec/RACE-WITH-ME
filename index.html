@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- RACE WITH ME · Phase 1 · single file. Needs internet once to load Three.js and fonts. -->
+<!-- RACE WITH ME · Phase 2 · single file. Needs internet once to load Three.js and fonts. -->
 <html lang="en">
 <head>
   <meta charset="utf-8" />
@@ -112,6 +112,37 @@ opacity:0;transform:translate(-50%,20px);transition:opacity .3s,transform .3s;po
   .topbar{grid-area:top}.hero{grid-area:hero;align-self:center}.bottom{grid-area:bottom}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---- Phase 2: driving HUD ---- */
+#hud{position:fixed;inset:0;z-index:2;display:none;flex-direction:column;justify-content:space-between;pointer-events:none;--b:clamp(58px,17vw,84px);
+padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.driving #hud{display:flex}
+.driving .app{display:none}
+#hud button{pointer-events:auto}
+.hud-top,.hud-bottom{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.hud-bottom{align-items:flex-end}
+.hud-left{display:flex;gap:8px}
+.pill,.speedo,.mode-chip,.pad button{background:rgba(255,255,255,.78);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.95);box-shadow:var(--shadow)}
+.pill{height:44px;padding:0 18px;border-radius:99px;font:700 14px var(--font)}
+.mode-chip{margin-top:6px;padding:8px 16px;border-radius:99px;font:700 12px var(--font);letter-spacing:.1em;text-transform:uppercase}
+.speedo{display:grid;grid-template-columns:1fr auto;align-items:end;gap:6px 14px;min-width:150px;padding:12px 14px;border-radius:22px}
+.speed b{font:800 44px/1 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.speed small{margin-left:6px;font:700 12px var(--font);color:var(--ink-2)}
+.gear{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:var(--ink);color:#fff;font:800 20px var(--display)}
+.bar{grid-column:1/-1;height:6px;border-radius:99px;background:var(--pale);overflow:hidden}
+.bar i{display:block;width:100%;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--blue),var(--orange));transform-origin:left;transform:scaleX(0)}
+.drift{grid-column:1/-1;justify-self:start;padding:2px 10px;border-radius:99px;background:var(--orange);font:800 11px var(--font);letter-spacing:.12em;text-transform:uppercase;opacity:0;transition:opacity .15s}
+.drift.on{opacity:1}
+.pad{display:none;align-items:flex-end;gap:10px}
+.touch .pad.left{display:flex}
+.touch .pad.right{display:grid;grid-template-columns:auto auto}
+.pad button{width:var(--b);height:var(--b);border-radius:24px;font:800 13px var(--font);letter-spacing:.04em;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .08s}
+.pad.left button{font-size:36px;font-weight:700}
+.pad button.on{transform:scale(.94);box-shadow:inset 0 0 0 3px var(--ink)}
+.pad [data-ctl=gas]{grid-row:1/3;width:calc(var(--b)*1.35);height:calc(var(--b)*2 + 10px);background:linear-gradient(135deg,var(--orange),#FFD2AE);font-size:15px}
+.pad [data-ctl=hand]{grid-column:2;grid-row:1}
+.pad [data-ctl=brake]{grid-column:2;grid-row:2}
+@media (max-width:699px){.mode-chip{display:none}}
   </style>
 </head>
 <body>
@@ -180,6 +211,26 @@ opacity:0;transform:translate(-50%,20px);transition:opacity .3s,transform .3s;po
     <div class="empty"><b>No friends yet</b><p>Friend requests, invite links and private duo rooms arrive with the multiplayer phases.</p></div>
   </div></dialog>
 
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-left">
+        <button class="pill" id="hudMenu">‹ Menu</button>
+        <button class="pill" id="hudReset">Reset</button>
+      </div>
+      <div class="mode-chip" id="hudMode">Test Drive</div>
+      <div class="speedo">
+        <div class="speed"><b id="spd">0</b><small>km/h</small></div>
+        <div class="gear" id="gear">N</div>
+        <div class="bar"><i id="spdBar"></i></div>
+        <div class="drift" id="driftTag">Drift</div>
+      </div>
+    </div>
+    <div class="hud-bottom">
+      <div class="pad left"><button data-ctl="left" aria-label="Steer left">‹</button><button data-ctl="right" aria-label="Steer right">›</button></div>
+      <div class="pad right"><button data-ctl="gas" aria-label="Accelerate">Gas</button><button data-ctl="hand" aria-label="Handbrake">Drift</button><button data-ctl="brake" aria-label="Brake and reverse">Brake</button></div>
+    </div>
+  </div>
+
   <div id="toast" role="status" aria-live="polite"></div>
   <script type="importmap">
   { "imports": {
@@ -190,8 +241,9 @@ opacity:0;transform:translate(-50%,20px);transition:opacity .3s,transform .3s;po
   <script type="module">
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, Shape, ExtrudeGeometry, CylinderGeometry, BoxGeometry,
-  RingGeometry, MeshPhysicalMaterial, MeshStandardMaterial, MeshBasicMaterial, DirectionalLight,
-  PMREMGenerator, ACESFilmicToneMapping, PCFSoftShadowMap, MathUtils
+  RingGeometry, ConeGeometry, PlaneGeometry, SphereGeometry, MeshPhysicalMaterial, MeshStandardMaterial,
+  MeshBasicMaterial, DirectionalLight, PMREMGenerator, ACESFilmicToneMapping, PCFSoftShadowMap, MathUtils,
+  CanvasTexture, RepeatWrapping, SRGBColorSpace, Fog, BackSide, Float32BufferAttribute, Color, Vector3
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
@@ -226,7 +278,7 @@ function save() {
 }
 save();
 
-let ctx, master, musicBus, fxBus, started = false;
+let ctx, master, musicBus, fxBus, started = false, duck = 1;
 
 function ensure() {
   if (ctx) return ctx;
@@ -235,7 +287,7 @@ function ensure() {
   const s = store.settings;
   ctx = new AC();
   master = ctx.createGain(); master.gain.value = s.master; master.connect(ctx.destination);
-  musicBus = ctx.createGain(); musicBus.gain.value = s.music * 0.35; musicBus.connect(master);
+  musicBus = ctx.createGain(); musicBus.gain.value = s.music * 0.35 * duck; musicBus.connect(master);
   fxBus = ctx.createGain(); fxBus.gain.value = s.effects; fxBus.connect(master);
   return ctx;
 }
@@ -244,7 +296,7 @@ function applyVolumes() {
   if (!ctx) return;
   const t = ctx.currentTime, s = store.settings;
   master.gain.setTargetAtTime(s.master, t, 0.05);
-  musicBus.gain.setTargetAtTime(s.music * 0.35, t, 0.05);
+  musicBus.gain.setTargetAtTime(s.music * 0.35 * duck, t, 0.05);
   fxBus.gain.setTargetAtTime(s.effects, t, 0.05);
 }
 
@@ -278,6 +330,51 @@ function click() {
   g.gain.exponentialRampToValueAtTime(0.12, t + 0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
   o.connect(g); g.connect(fxBus); o.start(t); o.stop(t + 0.14);
+}
+
+function duckMusic(on) { duck = on ? 0.3 : 1; applyVolumes(); }
+
+// Engine (two oscillators through a low-pass) plus a band-passed noise bed for tyre squeal.
+let eng = null, lastThud = 0;
+function engineStart() {
+  if (!ctx || eng) return;
+  const out = ctx.createGain(); out.gain.value = 0; out.connect(fxBus);
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600; lp.connect(out);
+  const o1 = ctx.createOscillator(); o1.type = 'sawtooth';
+  const o2 = ctx.createOscillator(); o2.type = 'triangle';
+  const g2 = ctx.createGain(); g2.gain.value = 0.5;
+  o1.connect(lp); o2.connect(g2); g2.connect(lp); o1.start(); o2.start();
+  const buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 1.2;
+  const sg = ctx.createGain(); sg.gain.value = 0;
+  src.connect(bp); bp.connect(sg); sg.connect(fxBus); src.start();
+  eng = { out, lp, o1, o2, sg, src };
+}
+function engineUpdate(rpm, throttle, squeal) {
+  if (!eng) return;
+  const t = ctx.currentTime, f = 48 + rpm * 150;
+  eng.o1.frequency.setTargetAtTime(f, t, 0.05);
+  eng.o2.frequency.setTargetAtTime(f * 2.01, t, 0.05);
+  eng.lp.frequency.setTargetAtTime(350 + rpm * 700 + throttle * 900, t, 0.08);
+  eng.out.gain.setTargetAtTime(0.05 + throttle * 0.07, t, 0.08);
+  eng.sg.gain.setTargetAtTime(Math.min(1, squeal) * 0.2, t, 0.05);
+}
+function engineStop() {
+  if (!eng) return;
+  const e = eng, t = ctx.currentTime; eng = null;
+  e.out.gain.setTargetAtTime(0, t, 0.05); e.sg.gain.setTargetAtTime(0, t, 0.05);
+  setTimeout(() => { try { e.o1.stop(); e.o2.stop(); e.src.stop(); } catch { /* already stopped */ } }, 400);
+}
+function thud(power) {
+  if (!ctx || ctx.state !== 'running' || ctx.currentTime - lastThud < 0.09) return;
+  const t = lastThud = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.18);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.1 + 0.5 * power, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+  o.connect(g); g.connect(fxBus); o.start(t); o.stop(t + 0.25);
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -367,11 +464,233 @@ function buildCar() {
 
   const tireGeo = new CylinderGeometry(0.44, 0.44, 0.36, 40); tireGeo.rotateX(Math.PI / 2);
   const rimGeo = new CylinderGeometry(0.3, 0.3, 0.38, 10); rimGeo.rotateX(Math.PI / 2);
+  car.userData.wheels = [];
   for (const x of [1.4, -1.4]) for (const z of [0.92, -0.92]) {
-    const w = new Group(); w.add(new Mesh(tireGeo, rubber), new Mesh(rimGeo, rim)); w.position.set(x, 0.44, z); car.add(w);
+    const tire = new Mesh(tireGeo, rubber), hub = new Mesh(rimGeo, rim);
+    const w = new Group(); w.add(tire, hub); w.position.set(x, 0.44, z); car.add(w);
+    car.userData.wheels.push({ g: w, spin: [tire, hub], front: x > 0 });
   }
   car.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   return car;
+}
+
+/* ===== Phase 2: driving physics (pure maths, no rendering) ===== */
+// <physics>
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const wrap = (a) => a - Math.PI * 2 * Math.floor((a + Math.PI) / (Math.PI * 2));
+const CAR = { vmax: 62, vrev: 14, accel: 10.5, revAccel: 5, brake: 26, coast: 2.2, drag: 0.0002 };
+const STEP = 1 / 120;
+const BODY = [[1.45, 0.95], [0, 0.95], [-1.45, 0.95]];   // [offset along heading, radius]
+const BOUND = 196.5;
+
+function makeCar() {
+  return { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, yawRate: 0, steer: 0, speed: 0, ax: 0, drifting: false, squeal: 0 };
+}
+
+// yaw > 0 turns left. Forward = (cos yaw, -sin yaw), right = (sin yaw, cos yaw) in (x, z).
+function stepCar(c, inp, dt) {
+  const sp = Math.abs(c.speed);
+
+  // Steering: digital input eased into an analogue wheel angle.
+  const want = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+  const ease = want === 0 ? 9 : want * c.steer < 0 ? 12 : 5;
+  c.steer += clamp(want - c.steer, -ease * dt, ease * dt);
+
+  // Yaw: tight when slow, stable when fast, reversed when rolling backwards.
+  const lock = 1 / (1 + (sp / 26) ** 2);
+  const grounded = clamp(sp / 4, 0, 1);
+  const dir = c.speed < -0.5 ? -1 : 1;
+  let target = -c.steer * 2.1 * lock * grounded * dir;
+  if (inp.hand) target *= 1.35;
+  c.yawRate += (target - c.yawRate) * Math.min(1, (inp.hand ? 5 : 9) * dt);
+  c.yaw += c.yawRate * dt;
+
+  const cx = Math.cos(c.yaw), cz = -Math.sin(c.yaw), sx = Math.sin(c.yaw), sz = Math.cos(c.yaw);
+  let vf = c.vx * cx + c.vz * cz;
+  let vl = c.vx * sx + c.vz * sz;
+
+  // Longitudinal forces.
+  let a = 0;
+  if (inp.gas) a += CAR.accel * Math.max(0, 1 - Math.max(0, vf) / CAR.vmax);
+  if (inp.brake) a -= vf > 0.6 ? CAR.brake : CAR.revAccel * Math.max(0, 1 - Math.max(0, -vf) / CAR.vrev);
+  if (!inp.gas && !inp.brake) a -= Math.sign(vf) * CAR.coast;
+  if (inp.hand) a -= Math.sign(vf) * 7;
+  a -= vf * Math.abs(vf) * CAR.drag;
+  let nvf = vf + a * dt;
+  if (vf > 0 && nvf < 0 && !inp.brake) nvf = 0;
+  if (vf < 0 && nvf > 0 && !inp.gas) nvf = 0;
+  vf = nvf;
+
+  // Lateral grip: tyres kill sideways velocity. Handbrake and hard throttle-steer let the rear slide.
+  let grip = 9 - clamp(sp / 40, 0, 1) * 2;
+  grip *= 1 - 0.3 * Math.abs(c.steer) * clamp(sp / 30, 0, 1);
+  if (inp.gas && sp > 12) grip *= 1 - 0.25 * Math.abs(c.steer);
+  grip *= 1 - clamp(Math.abs(vl) / 12, 0, 1) * 0.35;
+  if (inp.hand) grip = Math.min(grip, 1.6);
+  const dl = vl * (1 - Math.exp(-grip * dt));
+  vl -= dl;
+  vf -= Math.sign(vf) * Math.min(Math.abs(vf), Math.abs(dl) * 0.15);
+
+  c.vx = vf * cx + vl * sx; c.vz = vf * cz + vl * sz;
+  c.x += c.vx * dt; c.z += c.vz * dt;
+  c.speed = vf; c.ax = a;
+  c.drifting = Math.abs(vf) > 6 && Math.atan2(Math.abs(vl), Math.max(Math.abs(vf), 0.1)) > 0.18;
+  c.squeal = Math.abs(vf) > 4 ? clamp((Math.abs(vl) - 2.5) / 7, 0, 1) : 0;
+  if (inp.brake && vf > 8) c.squeal = Math.max(c.squeal, 0.35);
+}
+
+function gearOf(vf, inp) {
+  if (vf < -0.8) return { label: 'R', rpm: clamp(0.2 + (Math.abs(vf) / CAR.vrev) * 0.6, 0, 1) };
+  if (vf < 0.8 && !inp.gas) return { label: 'N', rpm: 0.12 };
+  const r = clamp(vf / CAR.vmax, 0, 1), edges = [0, 0.13, 0.27, 0.43, 0.6, 0.8, 1.0001];
+  let g = 0;
+  while (g < 5 && r >= edges[g + 1]) g++;
+  const frac = (r - edges[g]) / (edges[g + 1] - edges[g]);
+  return { label: String(g + 1), rpm: 0.22 + 0.78 * clamp(frac, 0, 1) };
+}
+
+// Car = three circles. Hard props push back; soft props (cones) get knocked away.
+function collide(c, props, onHit) {
+  const fx = Math.cos(c.yaw), fz = -Math.sin(c.yaw);
+  for (const [off, r] of BODY) {
+    for (const o of props) {
+      const dx = c.x + fx * off - o.x, dz = c.z + fz * off - o.z, rr = r + o.r, d2 = dx * dx + dz * dz;
+      if (d2 >= rr * rr) continue;
+      const d = Math.sqrt(d2) || 0.0001, nx = dx / d, nz = dz / d, pen = rr - d;   // n points from prop to car
+      if (o.soft) {
+        o.x -= nx * pen; o.z -= nz * pen;
+        o.vx = clamp(c.vx * 1.1 - nx * 2.5, -45, 45); o.vz = clamp(c.vz * 1.1 - nz * 2.5, -45, 45);
+        const m = Math.hypot(o.vx, o.vz) || 1;
+        o.dx = o.vx / m; o.dz = o.vz / m; o.fall = Math.max(o.fall, 0.001);
+        c.vx *= 0.995; c.vz *= 0.995;
+        if (onHit && Math.hypot(c.vx, c.vz) > 8) onHit(4);
+        continue;
+      }
+      c.x += nx * pen; c.z += nz * pen;
+      const vn = c.vx * nx + c.vz * nz;
+      if (vn < 0) {
+        const j = -1.3 * vn;
+        c.vx += nx * j; c.vz += nz * j; c.vx *= 0.985; c.vz *= 0.985;
+        c.yawRate = clamp(c.yawRate + (fz * off * nx * j - fx * off * nz * j) * 0.05, -5, 5);
+        if (onHit) onHit(j);
+      }
+    }
+  }
+  const bounce = (v) => { if (onHit) onHit(Math.abs(v) * 1.3); return -v * 0.35; };
+  if (c.x > BOUND) { c.x = BOUND; if (c.vx > 0) c.vx = bounce(c.vx); }
+  if (c.x < -BOUND) { c.x = -BOUND; if (c.vx < 0) c.vx = bounce(c.vx); }
+  if (c.z > BOUND) { c.z = BOUND; if (c.vz > 0) c.vz = bounce(c.vz); }
+  if (c.z < -BOUND) { c.z = -BOUND; if (c.vz < 0) c.vz = bounce(c.vz); }
+}
+
+function stepProps(props, dt) {
+  const f = Math.exp(-2.2 * dt);
+  for (const o of props) {
+    if (!o.soft || (!o.vx && !o.vz)) continue;
+    o.x += o.vx * dt; o.z += o.vz * dt;
+    o.vx *= f; o.vz *= f;
+    if (o.vx * o.vx + o.vz * o.vz < 0.0025) { o.vx = 0; o.vz = 0; }
+    o.fall = Math.min(1, o.fall + dt * 8);
+  }
+}
+// </physics>
+
+function buildSky() {
+  const geo = new SphereGeometry(450, 32, 16), pos = geo.attributes.position, col = [];
+  const top = new Color(0xa9ddf5), hor = new Color(0xeaf7fc), c = new Color();
+  for (let i = 0; i < pos.count; i++) {
+    c.copy(hor).lerp(top, Math.pow(Math.max(0, pos.getY(i) / 450), 0.55));
+    col.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new Float32BufferAttribute(col, 3));
+  const sky = new Mesh(geo, new MeshBasicMaterial({ vertexColors: true, side: BackSide, fog: false, depthWrite: false, toneMapped: false }));
+  sky.renderOrder = -1; sky.frustumCulled = false;
+  return sky;
+}
+
+function mulberry32(a) {
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Test ground: tiled asphalt, a drift circle, slalom, barrels, pillars, perimeter wall.
+function buildArena(aniso) {
+  const group = new Group(), props = [];
+
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#D3DDE9'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 2400; i++) {
+    g.fillStyle = `rgba(37,50,71,${(Math.random() * 0.05).toFixed(3)})`;
+    g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+  }
+  g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 6; g.strokeRect(0, 0, 512, 512);
+  g.fillStyle = 'rgba(255,183,122,0.85)'; g.fillRect(248, 232, 16, 48); g.fillRect(232, 248, 48, 16);
+  const tex = new CanvasTexture(cv);
+  tex.colorSpace = SRGBColorSpace; tex.wrapS = tex.wrapT = RepeatWrapping; tex.repeat.set(20, 20); tex.anisotropy = aniso;
+  const ground = new Mesh(new PlaneGeometry(400, 400), new MeshStandardMaterial({ map: tex, roughness: 0.95 }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; group.add(ground);
+  const outer = new Mesh(new PlaneGeometry(2400, 2400), new MeshBasicMaterial({ color: 0xeaf7fc, toneMapped: false }));
+  outer.rotation.x = -Math.PI / 2; outer.position.y = -0.05; group.add(outer);
+
+  const paint = (r0, r1, color) => {
+    const m = new Mesh(new RingGeometry(r0, r1, 128), new MeshBasicMaterial({ color, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    m.rotation.x = -Math.PI / 2; m.position.y = 0.02; group.add(m);
+  };
+  paint(28, 29.2, ORANGE); paint(11.4, 12, 0xffffff);
+
+  const wallMat = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
+  const stripeMat = new MeshStandardMaterial({ color: ORANGE, roughness: 0.5 });
+  for (const [x, z, w, d] of [[0, -200, 402, 1], [0, 200, 402, 1], [-200, 0, 1, 402], [200, 0, 1, 402]]) {
+    const wall = new Mesh(new BoxGeometry(w, 1, d), wallMat); wall.position.set(x, 0.5, z); wall.castShadow = true; group.add(wall);
+    const stripe = new Mesh(new BoxGeometry(w + 0.02, 0.18, d + 0.02), stripeMat); stripe.position.set(x, 0.72, z); group.add(stripe);
+  }
+
+  const rnd = mulberry32(7);
+  const blockMats = [0xffffff, 0xeaf7fc, 0xa9ddf5, 0xffb77a].map((c) => new MeshStandardMaterial({ color: c, roughness: 0.7 }));
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * Math.PI * 2 + rnd() * 0.1, cx = Math.cos(a), sz = Math.sin(a), m = Math.max(Math.abs(cx), Math.abs(sz));
+    const R = 228 + rnd() * 45, w = 14 + rnd() * 22, hgt = 10 + rnd() * 46, d = 14 + rnd() * 22;
+    const b = new Mesh(new BoxGeometry(w, hgt, d), blockMats[i % 4]);
+    b.position.set((cx / m) * R, hgt / 2, (sz / m) * R); b.rotation.y = rnd() * Math.PI; group.add(b);
+  }
+
+  const orangeMat = new MeshStandardMaterial({ color: ORANGE, roughness: 0.45 });
+  const whiteMat = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+  const coneGeo = new ConeGeometry(0.34, 0.8, 20); coneGeo.translate(0, 0.4, 0);
+  const bandGeo = new CylinderGeometry(0.2, 0.25, 0.14, 20); bandGeo.translate(0, 0.42, 0);
+  const addCone = (x, z) => {
+    const m = new Group(); m.add(new Mesh(coneGeo, orangeMat), new Mesh(bandGeo, whiteMat));
+    m.position.set(x, 0, z); m.children.forEach((c) => { c.castShadow = true; }); group.add(m);
+    props.push({ x, z, hx: x, hz: z, r: 0.38, soft: true, vx: 0, vz: 0, fall: 0, dx: 1, dz: 0, mesh: m });
+  };
+  for (let i = 0; i < 16; i++) addCone(Math.cos((i / 16) * Math.PI * 2) * 33, Math.sin((i / 16) * Math.PI * 2) * 33);
+  for (let i = 0; i < 12; i++) addCone(70, -66 + i * 12);
+
+  const addHard = (x, z, r, mesh) => {
+    mesh.position.set(x, 0, z); mesh.traverse((o) => { if (o.isMesh) o.castShadow = true; }); group.add(mesh);
+    props.push({ x, z, r, soft: false, mesh });
+  };
+  const barrelGeo = new CylinderGeometry(0.55, 0.55, 1.1, 24); barrelGeo.translate(0, 0.55, 0);
+  const hoopGeo = new CylinderGeometry(0.57, 0.57, 0.16, 24); hoopGeo.translate(0, 0.55, 0);
+  for (const [ox, oz] of [[110, -25], [-100, 60], [20, -120]]) {
+    for (let i = 0; i < 10; i++) {
+      const m = new Group(), odd = i % 2;
+      m.add(new Mesh(barrelGeo, odd ? whiteMat : orangeMat), new Mesh(hoopGeo, odd ? orangeMat : whiteMat));
+      addHard(ox + (i % 5) * 1.25, oz + Math.floor(i / 5) * 1.25, 0.57, m);
+    }
+  }
+  const pillarGeo = new CylinderGeometry(1.1, 1.2, 6, 28); pillarGeo.translate(0, 3, 0);
+  const capGeo = new CylinderGeometry(1.22, 1.22, 0.4, 28); capGeo.translate(0, 5.6, 0);
+  for (const [x, z] of [[-120, -80], [-60, 100], [140, 90], [0, 150], [-150, 20], [60, -150]]) {
+    const m = new Group(); m.add(new Mesh(pillarGeo, whiteMat), new Mesh(capGeo, orangeMat));
+    addHard(x, z, 1.2, m);
+  }
+  return { group, props };
 }
 
 function createStage(canvas) {
@@ -394,27 +713,43 @@ function createStage(canvas) {
 
   const sun = new DirectionalLight(0xffffff, 2.4);
   sun.position.set(5, 9, 6); sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0005; sun.shadow.radius = 4;
-  Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 25 });
-  scene.add(sun);
+  sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; sun.shadow.radius = 4;
+  scene.add(sun, sun.target);
+  const shadowBox = (half, near, far) => {
+    Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near, far });
+    sun.shadow.camera.updateProjectionMatrix();
+  };
+  shadowBox(5, 1, 25);
 
+  // Showroom (menu)
+  const showroom = new Group(); scene.add(showroom);
   const base = new Mesh(new CylinderGeometry(3.5, 3.6, 0.12, 96), new MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }));
-  base.position.y = -0.06; base.receiveShadow = true; scene.add(base);
+  base.position.y = -0.06; base.receiveShadow = true; showroom.add(base);
   const ring = (r0, r1, color, opacity) => {
     const m = new Mesh(new RingGeometry(r0, r1, 128), new MeshBasicMaterial({ color, transparent: true, opacity, toneMapped: false }));
-    m.rotation.x = -Math.PI / 2; m.position.y = 0.004; scene.add(m);
+    m.rotation.x = -Math.PI / 2; m.position.y = 0.004; showroom.add(m);
   };
   ring(3.05, 3.12, BLUE, 0.95); ring(3.3, 3.32, ORANGE, 0.85);
 
-  const car = buildCar(); car.rotation.y = 0.55; scene.add(car);
+  // The car is shared by the menu and the test drive.
+  const rig = new Group(), car = buildCar(); rig.add(car); rig.rotation.y = 0.55; scene.add(rig);
+  const wheels = car.userData.wheels;
+  const { group: arena, props } = buildArena(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+  arena.visible = false; scene.add(arena);
+  const sky = buildSky(); sky.visible = false; scene.add(sky);
+  const fog = new Fog(0xeaf7fc, 70, 330);
 
+  const st = makeCar(), AXIS = new Vector3();
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let mode = 'menu', hooks = null, acc = 0, camHeading = 0, roll = 0, pitch = 0;
   let dist = 10.5, tx = 0, ty = 0, px = 0, py = 0, last = performance.now();
+  const hit = (j) => thud(Math.min(1, j / 25));
 
   function resize() {
     const w = window.innerWidth, h = window.innerHeight, wide = w / h > 1.1;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
+    if (mode === 'drive') { camera.clearViewOffset(); return; }
     const fit = 2.8 / (Math.tan(MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
     dist = wide ? 10.5 : MathUtils.clamp(fit, 11, 24);
     // Desktop: car sits right of the menu. Phone: car sits in the band between title and buttons.
@@ -428,6 +763,80 @@ function createStage(canvas) {
     resize();
   }
 
+  function resetCar() {
+    Object.assign(st, makeCar()); st.x = -45; camHeading = 0; roll = 0; pitch = 0;
+    for (const o of props) {
+      if (!o.soft) continue;
+      o.x = o.hx; o.z = o.hz; o.vx = 0; o.vz = 0; o.fall = 0;
+      o.mesh.position.set(o.x, 0, o.z); o.mesh.quaternion.identity();
+    }
+  }
+
+  function enterDrive(h) {
+    hooks = h; mode = 'drive'; acc = 0;
+    showroom.visible = false; arena.visible = true; sky.visible = true; scene.fog = fog;
+    camera.near = 0.5; camera.far = 700; camera.fov = 56;
+    shadowBox(14, 1, 70);
+    resetCar(); resize(); engineStart();
+  }
+
+  function exitDrive() {
+    mode = 'menu'; hooks = null; engineStop();
+    showroom.visible = true; arena.visible = false; sky.visible = false; scene.fog = null;
+    camera.near = 0.1; camera.far = 80; camera.fov = 30;
+    shadowBox(5, 1, 25); sun.position.set(5, 9, 6); sun.target.position.set(0, 0, 0);
+    rig.position.set(0, 0, 0); rig.rotation.y = 0.55; car.rotation.set(0, 0, 0);
+    for (const w of wheels) w.g.rotation.y = 0;
+    resize();
+  }
+
+  function drive(dt) {
+    const inp = hooks.input();
+    acc = Math.min(acc + dt, 0.1);
+    while (acc >= STEP) {
+      stepCar(st, inp, STEP);
+      collide(st, props, hit);
+      stepProps(props, STEP);
+      acc -= STEP;
+    }
+
+    // Car body and wheels
+    rig.position.set(st.x, 0, st.z); rig.rotation.y = st.yaw;
+    const kp = Math.min(dt * 8, 1);
+    roll += (clamp(st.yawRate * st.speed * 0.0035, -0.07, 0.07) - roll) * kp;
+    pitch += (clamp(st.ax * 0.004, -0.04, 0.04) - pitch) * kp;
+    car.rotation.set(roll, 0, pitch);
+    for (const w of wheels) {
+      if (w.front) w.g.rotation.y = -st.steer * 0.45;
+      const s = (-st.speed * dt) / 0.44;
+      w.spin[0].rotation.z += s; w.spin[1].rotation.z += s;
+    }
+    for (const o of props) {
+      if (!o.soft || o.fall <= 0) continue;
+      o.mesh.position.set(o.x, 0, o.z);
+      AXIS.set(o.dz, 0, -o.dx);
+      o.mesh.quaternion.setFromAxisAngle(AXIS, 1.45 * o.fall);
+    }
+
+    // Chase camera: swings toward the direction of travel so drifts look wide.
+    const spd = Math.hypot(st.vx, st.vz);
+    let heading = st.yaw;
+    if (spd > 8 && st.speed > 0) heading += wrap(Math.atan2(-st.vz, st.vx) - st.yaw) * 0.35;
+    camHeading += wrap(heading - camHeading) * (1 - Math.exp(-5 * dt));
+    const ch = Math.cos(camHeading), sh = Math.sin(camHeading);
+    const back = 8 + spd * 0.045, up = 2.9 + spd * 0.01;
+    camera.position.set(st.x - ch * back, up, st.z + sh * back);
+    camera.lookAt(st.x + ch * 5, 1.1, st.z - sh * 5);
+    const fov = 56 + clamp(spd / CAR.vmax, 0, 1) * 12;
+    if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(dt * 4, 1); camera.updateProjectionMatrix(); }
+    sky.position.copy(camera.position);
+    sun.position.set(st.x + 8, 18, st.z + 10); sun.target.position.set(st.x, 0, st.z);
+
+    const gr = gearOf(st.speed, inp);
+    hooks.hud({ speed: st.speed, gear: gr.label, drifting: st.drifting });
+    engineUpdate(Math.max(gr.rpm, inp.gas ? 0.3 : 0), inp.gas ? 1 : 0, st.squeal);
+  }
+
   if (!reduce) {
     addEventListener('pointermove', (e) => { tx = e.clientX / innerWidth - 0.5; ty = e.clientY / innerHeight - 0.5; }, { passive: true });
   }
@@ -435,17 +844,20 @@ function createStage(canvas) {
 
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.05); last = now;
-    if (!reduce) car.rotation.y += dt * 0.3;
-    const k = Math.min(dt * 3, 1);
-    px += (tx - px) * k; py += (ty - py) * k;
-    camera.position.set(px * 1.6, dist * 0.17 + 0.8 - py * 0.6, dist);
-    camera.lookAt(0, 0.7, 0);
+    if (mode === 'drive') drive(dt);
+    else {
+      if (!reduce) rig.rotation.y += dt * 0.3;
+      const k = Math.min(dt * 3, 1);
+      px += (tx - px) * k; py += (ty - py) * k;
+      camera.position.set(px * 1.6, dist * 0.17 + 0.8 - py * 0.6, dist);
+      camera.lookAt(0, 0.7, 0);
+    }
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
   setQuality('medium');
   requestAnimationFrame(frame);
-  return { setQuality };
+  return { setQuality, enterDrive, exitDrive, resetCar };
 }
 
 const $ = (s) => document.querySelector(s);
@@ -455,7 +867,7 @@ const { profile, settings } = store;
 /* Feature registry. Each later phase sets ready: true and supplies run().
    Until then the button tells the player exactly when it unlocks. */
 const features = {
-  play:   { label: 'Play',            phase: 2, ready: false, run: null },
+  play:   { label: 'Play',            phase: 2, ready: true,  run: () => startDrive() },
   invite: { label: 'Invite Friend',   phase: 5, ready: false, run: null },
   free:   { label: 'Free World',      phase: 3, ready: false, run: null },
   track:  { label: 'Track Racing',    phase: 4, ready: false, run: null },
@@ -467,11 +879,11 @@ const AVATARS = { sunrise: ['#FFB77A', '#FFFFFF'], sky: ['#A9DDF5', '#EAF7FC'], 
 const displayName = () => profile.name.trim() || 'Driver';
 
 let toastTimer;
-function toast(msg) {
+function toast(msg, ms = 2600) {
   const t = $('#toast');
   t.textContent = msg; t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => t.classList.remove('show'), ms);
 }
 
 /* ---- Stage ---- */
@@ -545,6 +957,7 @@ syncFeatures();
 document.addEventListener('click', unlockAudio, { once: true, capture: true });
 document.addEventListener('keydown', unlockAudio, { once: true, capture: true });
 document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-ctl]')) return;
   if (e.target.closest('button')) click();
   const open = e.target.closest('[data-open]');
   if (open) { const d = $(`#dlg-${open.dataset.open}`); if (!d.open) d.showModal(); return; }
@@ -556,6 +969,71 @@ document.addEventListener('click', (e) => {
     if (f.ready && f.run) f.run(); else toast(`${f.label} unlocks in Phase ${f.phase}`);
   }
 });
+
+/* ---- Driving (Phase 2) ---- */
+const touchDevice = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+document.body.classList.toggle('touch', touchDevice);
+const pad = { gas: false, brake: false, left: false, right: false, hand: false };
+const keys = new Set();
+const DRIVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
+const has = (...codes) => codes.some((k) => keys.has(k));
+const getInput = () => ({
+  gas: pad.gas || has('KeyW', 'ArrowUp'),
+  brake: pad.brake || has('KeyS', 'ArrowDown'),
+  left: pad.left || has('KeyA', 'ArrowLeft'),
+  right: pad.right || has('KeyD', 'ArrowRight'),
+  hand: pad.hand || has('Space')
+});
+let driving = false;
+
+$$('[data-ctl]').forEach((b) => {
+  const k = b.dataset.ctl;
+  const set = (v) => { pad[k] = v; b.classList.toggle('on', v); };
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (b.setPointerCapture) b.setPointerCapture(e.pointerId); set(true); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => b.addEventListener(t, () => set(false)));
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+});
+
+const hudEl = { spd: $('#spd'), gear: $('#gear'), bar: $('#spdBar'), drift: $('#driftTag') };
+let lastKmh = -1, lastGear = '';
+function updateHud(s) {
+  const kmh = Math.round(Math.abs(s.speed) * 3.6);
+  if (kmh !== lastKmh) { lastKmh = kmh; hudEl.spd.textContent = kmh; }
+  if (s.gear !== lastGear) { lastGear = s.gear; hudEl.gear.textContent = s.gear; }
+  hudEl.bar.style.transform = `scaleX(${Math.min(1, Math.abs(s.speed) / CAR.vmax).toFixed(3)})`;
+  hudEl.drift.classList.toggle('on', s.drifting);
+}
+
+function startDrive() {
+  if (!stage) { toast('Driving needs 3D (WebGL), which this device does not support.', 4000); return; }
+  driving = true; keys.clear(); lastKmh = -1; lastGear = '';
+  document.body.classList.add('driving');
+  $('#hudMode').textContent = `Test Drive · ${displayName()}`;
+  stage.enterDrive({ input: getInput, hud: updateHud });
+  duckMusic(true);
+  toast(touchDevice ? 'Hold Gas to go. Drift slides the car.' : 'W A S D or arrows · Space drift · R reset · Esc menu', 5000);
+}
+
+function exitDrive() {
+  if (!driving) return;
+  driving = false; keys.clear();
+  for (const k in pad) pad[k] = false;
+  $$('[data-ctl]').forEach((b) => b.classList.remove('on'));
+  document.body.classList.remove('driving');
+  stage.exitDrive();
+  duckMusic(false);
+}
+
+$('#hudMenu').addEventListener('click', exitDrive);
+$('#hudReset').addEventListener('click', (e) => { if (stage) stage.resetCar(); e.currentTarget.blur(); });
+addEventListener('keydown', (e) => {
+  if (!driving) return;
+  if (e.code === 'Escape') { exitDrive(); return; }
+  if (e.code === 'KeyR') { stage.resetCar(); return; }
+  if (DRIVE_KEYS.includes(e.code)) { keys.add(e.code); e.preventDefault(); }
+});
+addEventListener('keyup', (e) => { keys.delete(e.code); if (driving && e.code === 'Space') e.preventDefault(); });
+addEventListener('blur', () => keys.clear());
 
 /* ---- Online status ---- */
 const LABELS = { online: 'Online', offline: 'Offline', connecting: 'Connecting' };
