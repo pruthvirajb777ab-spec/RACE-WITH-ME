@@ -1,0 +1,574 @@
+<!doctype html>
+<!-- RACE WITH ME · Phase 1 · single file. Needs internet once to load Three.js and fonts. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#EAF7FC" />
+  <meta name="description" content="RACE WITH ME — two players, one world, endless roads." />
+  <title>RACE WITH ME</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%23FFB77A'/%3E%3Cstop offset='1' stop-color='%23A9DDF5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Crect x='14' y='7' width='4' height='18' rx='2' fill='%23fff'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Sora:wght@700;800&display=swap" rel="stylesheet" />
+  <style>
+:root{--white:#FFFFFF;--orange:#FFB77A;--blue:#A9DDF5;--pale:#EAF7FC;--bg:#F7F9FC;--ink:#253247;--ink-2:rgba(37,50,71,.62);
+--shadow:0 12px 32px rgba(37,50,71,.09),0 2px 6px rgba(37,50,71,.05);
+--font:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--display:"Sora","Inter",ui-sans-serif,system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font:500 15px/1.5 var(--font);color:var(--ink);overflow:hidden;-webkit-font-smoothing:antialiased;
+background:radial-gradient(60% 55% at 72% 48%,rgba(255,183,122,.3),transparent 70%),radial-gradient(55% 45% at 15% 8%,rgba(169,221,245,.6),transparent 70%),linear-gradient(170deg,var(--pale),var(--bg) 55%,var(--white))}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;-webkit-tap-highlight-color:transparent}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+.no-webgl #stage{display:none}
+
+.app{position:relative;z-index:1;height:100dvh;display:flex;flex-direction:column;gap:16px;overflow-x:hidden;overflow-y:auto;
+padding:max(16px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+.hero{flex:1;padding-top:8px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.top-actions{display:flex;align-items:center;gap:8px}
+.brand{display:flex;align-items:center;gap:10px;font:800 13px var(--display);letter-spacing:.16em;white-space:nowrap}
+.brand-mark{position:relative;flex:none;width:32px;height:32px;border-radius:11px;background:linear-gradient(135deg,var(--orange),var(--blue));box-shadow:var(--shadow)}
+.brand-mark::after{content:"";position:absolute;left:14px;top:7px;width:4px;height:18px;border-radius:2px;background:#fff}
+
+.status,.icon-btn,.profile-chip,.mode,.btn.ghost{background:rgba(255,255,255,.78);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.95);box-shadow:var(--shadow)}
+.status{display:flex;align-items:center;gap:8px;height:44px;padding:0 14px;border-radius:99px;font:600 13px var(--font)}
+.status i,.presence i{width:8px;height:8px;border-radius:50%;background:#9AA6B8;flex:none}
+[data-state=online] i,.presence i.on{background:#4CC38A;box-shadow:0 0 0 4px rgba(76,195,138,.2)}
+[data-state=connecting] i{background:var(--orange);animation:pulse 1.2s ease-in-out infinite}
+.icon-btn{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;transition:transform .2s}
+.icon-btn.sm{width:36px;height:36px;font-size:13px}
+.icon-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icon-btn:hover,.mode:hover{transform:translateY(-2px)}
+.profile-chip{display:flex;align-items:center;gap:10px;height:44px;padding:0 14px 0 6px;border-radius:99px;font:700 14px var(--font)}
+#chipName{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.avatar{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;font:800 14px var(--display)}
+.avatar.lg{width:64px;height:64px;font-size:26px}
+.swatch{width:52px;height:52px;font-size:20px;transition:transform .2s}
+.swatch:hover{transform:scale(1.06)}
+.swatch[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--ink)}
+
+.hero>*,.bottom{animation:rise .8s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,4)*80ms)}
+.eyebrow{display:inline-block;padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.8);font:700 11px var(--font);letter-spacing:.14em;text-transform:uppercase;box-shadow:var(--shadow)}
+h1{margin-top:16px;font:800 clamp(46px,12vw,96px)/.92 var(--display);letter-spacing:-.04em}
+h1 em{font-style:normal;box-shadow:inset 0 -.2em 0 var(--orange)}
+.tagline{margin-top:18px;max-width:30ch;font-size:17px;color:var(--ink-2)}
+
+.bottom{display:flex;flex-direction:column;gap:14px}
+.cta-row{display:flex;gap:12px}
+.btn{height:54px;padding:0 28px;border-radius:99px;font:700 16px var(--font);transition:transform .2s,box-shadow .2s}
+.btn:hover{transform:translateY(-2px)}
+.btn.primary{flex:1;max-width:220px;background:linear-gradient(135deg,var(--orange),#FFD2AE);box-shadow:0 14px 28px rgba(255,183,122,.45)}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mode{position:relative;display:flex;flex-direction:column;gap:2px;padding:14px 16px;border-radius:20px;text-align:left;transition:transform .2s}
+.mode b{font-size:15px}
+.mode small{font-size:12.5px;color:var(--ink-2)}
+.dot{width:10px;height:10px;margin-bottom:8px;border-radius:50%;background:linear-gradient(135deg,var(--orange),var(--blue))}
+.chip{position:absolute;top:12px;right:12px;padding:3px 9px;border-radius:99px;background:var(--pale);font:700 10.5px var(--font)}
+.chip[hidden]{display:none}
+
+dialog{margin:auto;width:100%;max-width:min(440px,calc(100vw - 32px));padding:0;border:0;background:transparent;color:var(--ink)}
+dialog::backdrop{background:rgba(37,50,71,.28);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+dialog[open]{animation:pop .3s cubic-bezier(.2,.8,.2,1)}
+.sheet{padding:24px;border-radius:28px;background:var(--white);box-shadow:0 30px 80px rgba(37,50,71,.25)}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.sheet-head h2{font:800 20px var(--display);letter-spacing:-.02em}
+.sheet .icon-btn{background:var(--pale);box-shadow:none}
+.profile-top{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+.muted{font-size:12px;color:var(--ink-2)}
+.pid{font:700 16px var(--display);letter-spacing:.06em}
+.field{display:block;margin-bottom:16px}
+.field>span,.group h3{display:block;margin-bottom:8px;font:700 12px var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+.avatars{display:flex;gap:14px;padding:4px}
+input[type=text],#nameInput{width:100%;height:50px;padding:0 16px;border:1.5px solid var(--pale);border-radius:14px;background:var(--bg);font:600 16px var(--font);outline:none;transition:border-color .2s,box-shadow .2s}
+#nameInput:focus{border-color:var(--blue);box-shadow:0 0 0 4px rgba(169,221,245,.45)}
+.group{margin-bottom:8px}
+input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:6px;border-radius:99px;outline:none;cursor:pointer;
+background:linear-gradient(90deg,var(--orange) var(--v,50%),var(--pale) var(--v,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:0;box-shadow:0 2px 8px rgba(37,50,71,.3)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:0;box-shadow:0 2px 8px rgba(37,50,71,.3)}
+.seg{display:flex;padding:4px;border-radius:99px;background:var(--pale)}
+.seg button{flex:1;height:38px;border-radius:99px;font:700 13px var(--font);color:var(--ink-2);transition:background .2s,color .2s}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(37,50,71,.12)}
+.hint{margin-top:10px;font-size:12.5px;color:var(--ink-2)}
+.presence{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:12px 16px;border-radius:16px;background:var(--pale);font-weight:600}
+.empty{padding:22px;border-radius:18px;background:var(--bg);text-align:center}
+.empty p{margin-top:4px;font-size:13.5px;color:var(--ink-2)}
+
+#toast{position:fixed;z-index:20;left:50%;bottom:max(24px,env(safe-area-inset-bottom));padding:12px 18px;border-radius:99px;background:var(--ink);color:#fff;font:600 14px var(--font);
+opacity:0;transform:translate(-50%,20px);transition:opacity .3s,transform .3s;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+@keyframes rise{from{opacity:0;transform:translateY(16px)}}
+@keyframes pop{from{opacity:0;transform:translateY(12px) scale(.97)}}
+@keyframes pulse{50%{opacity:.35}}
+
+@media (max-width:559px){.brand-text,#chipName{display:none}.profile-chip{width:44px;padding:0;justify-content:center}}
+@media (max-height:720px){.mode small{display:none}}
+@media (min-width:900px){
+  .app{display:grid;grid-template-columns:minmax(380px,560px) 1fr;grid-template-rows:auto 1fr auto;grid-template-areas:"top top" "hero ." "bottom .";padding-inline:clamp(32px,5vw,72px)}
+  .topbar{grid-area:top}.hero{grid-area:hero;align-self:center}.bottom{grid-area:bottom}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  </style>
+</head>
+<body>
+  <canvas id="stage" aria-hidden="true"></canvas>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark"></span><span class="brand-text">RACE WITH ME</span></div>
+      <div class="top-actions">
+        <div class="status" id="status" data-state="connecting" role="status"><i></i><span>Connecting</span></div>
+        <button class="icon-btn" data-open="friends" aria-label="Friends">
+          <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </button>
+        <button class="icon-btn" data-open="settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>
+        </button>
+        <button class="profile-chip" data-open="profile" aria-label="Player profile">
+          <span class="avatar" id="chipAvatar"></span><span id="chipName"></span>
+        </button>
+      </div>
+    </header>
+
+    <section class="hero">
+      <p class="eyebrow" style="--i:1">Duo racing · Open world</p>
+      <h1 style="--i:2">Race<br>With <em>Me</em></h1>
+      <p class="tagline" style="--i:3">Two Players. One World. Endless Roads.</p>
+    </section>
+
+    <section class="bottom">
+      <div class="cta-row">
+        <button class="btn primary" data-feature="play">Play</button>
+        <button class="btn ghost" data-feature="invite">Invite Friend</button>
+      </div>
+      <nav class="modes" aria-label="Game modes">
+        <button class="mode" data-feature="free"><span class="dot"></span><b>Free World</b><small>Explore together</small><span class="chip"></span></button>
+        <button class="mode" data-feature="track"><span class="dot"></span><b>Track Racing</b><small>Laps, checkpoints, rematch</small><span class="chip"></span></button>
+        <button class="mode" data-feature="drift"><span class="dot"></span><b>Drift Challenge</b><small>Chain combos, beat scores</small><span class="chip"></span></button>
+        <button class="mode" data-feature="garage"><span class="dot"></span><b>Garage</b><small>Cars, paint and parts</small><span class="chip"></span></button>
+      </nav>
+    </section>
+  </div>
+
+  <dialog id="dlg-profile"><div class="sheet">
+    <div class="sheet-head"><h2>Your profile</h2><button class="icon-btn sm" data-close aria-label="Close">✕</button></div>
+    <div class="profile-top"><span class="avatar lg" id="bigAvatar"></span><div><div class="muted">Player ID</div><div class="pid" id="pid"></div></div></div>
+    <label class="field"><span>Display name</span><input id="nameInput" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Driver" /></label>
+    <div class="field"><span>Avatar</span><div class="avatars" id="avatars"></div></div>
+  </div></dialog>
+
+  <dialog id="dlg-settings"><div class="sheet">
+    <div class="sheet-head"><h2>Settings</h2><button class="icon-btn sm" data-close aria-label="Close">✕</button></div>
+    <div class="group"><h3>Audio</h3>
+      <label class="field"><span>Master</span><input type="range" min="0" max="1" step="0.01" data-vol="master" /></label>
+      <label class="field"><span>Music</span><input type="range" min="0" max="1" step="0.01" data-vol="music" /></label>
+      <label class="field"><span>Effects</span><input type="range" min="0" max="1" step="0.01" data-vol="effects" /></label>
+    </div>
+    <div class="group"><h3>Graphics</h3>
+      <div class="seg" id="quality"><button data-quality="low">Low</button><button data-quality="medium">Medium</button><button data-quality="high">High</button></div>
+      <p class="hint">Lower settings save battery on phones.</p>
+    </div>
+  </div></dialog>
+
+  <dialog id="dlg-friends"><div class="sheet">
+    <div class="sheet-head"><h2>Friends</h2><button class="icon-btn sm" data-close aria-label="Close">✕</button></div>
+    <div class="presence"><i></i><span id="onlineCount">Connecting…</span></div>
+    <div class="empty"><b>No friends yet</b><p>Friend requests, invite links and private duo rooms arrive with the multiplayer phases.</p></div>
+  </div></dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script type="importmap">
+  { "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  } }
+  </script>
+  <script type="module">
+import {
+  WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, Shape, ExtrudeGeometry, CylinderGeometry, BoxGeometry,
+  RingGeometry, MeshPhysicalMaterial, MeshStandardMaterial, MeshBasicMaterial, DirectionalLight,
+  PMREMGenerator, ACESFilmicToneMapping, PCFSoftShadowMap, MathUtils
+} from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const KEY = 'rwm:v1';
+const QUALITIES = ['low', 'medium', 'high'];
+const AVATAR_KEYS = ['sunrise', 'sky', 'glow', 'dusk'];
+const defaults = {
+  profile: { id: '', name: '', avatar: 'sunrise' },
+  settings: { master: 0.8, music: 0.5, effects: 0.8, quality: 'medium' }
+};
+
+const makeId = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+const clamp01 = (v, d) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
+
+function load() {
+  let raw = {};
+  try { raw = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { /* corrupted → defaults */ }
+  const profile = { ...defaults.profile, ...raw.profile };
+  const settings = { ...defaults.settings, ...raw.settings };
+  profile.name = String(profile.name || '').slice(0, 16);
+  if (!profile.id || typeof profile.id !== 'string') profile.id = makeId();
+  if (!AVATAR_KEYS.includes(profile.avatar)) profile.avatar = defaults.profile.avatar;
+  for (const k of ['master', 'music', 'effects']) settings[k] = clamp01(Number(settings[k]), defaults.settings[k]);
+  if (!QUALITIES.includes(settings.quality)) settings.quality = defaults.settings.quality;
+  return { profile, settings };
+}
+
+const store = load();
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* storage unavailable */ }
+}
+save();
+
+let ctx, master, musicBus, fxBus, started = false;
+
+function ensure() {
+  if (ctx) return ctx;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  const s = store.settings;
+  ctx = new AC();
+  master = ctx.createGain(); master.gain.value = s.master; master.connect(ctx.destination);
+  musicBus = ctx.createGain(); musicBus.gain.value = s.music * 0.35; musicBus.connect(master);
+  fxBus = ctx.createGain(); fxBus.gain.value = s.effects; fxBus.connect(master);
+  return ctx;
+}
+
+function applyVolumes() {
+  if (!ctx) return;
+  const t = ctx.currentTime, s = store.settings;
+  master.gain.setTargetAtTime(s.master, t, 0.05);
+  musicBus.gain.setTargetAtTime(s.music * 0.35, t, 0.05);
+  fxBus.gain.setTargetAtTime(s.effects, t, 0.05);
+}
+
+// Soft generative pad: detuned sines through a slowly breathing low-pass filter.
+function startMusic() {
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass'; filter.frequency.value = 900; filter.connect(musicBus);
+  const lfo = ctx.createOscillator(), depth = ctx.createGain();
+  lfo.frequency.value = 0.07; depth.gain.value = 500;
+  lfo.connect(depth); depth.connect(filter.frequency); lfo.start();
+  [196, 246.94, 293.66, 392].forEach((f, i) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = f; o.detune.value = (i - 1.5) * 6; g.gain.value = 0.18;
+    o.connect(g); g.connect(filter); o.start();
+  });
+}
+
+function unlockAudio() {
+  const c = ensure();
+  if (!c) return;
+  if (c.state === 'suspended') c.resume().catch(() => {});
+  if (!started) { started = true; startMusic(); }
+}
+
+function click() {
+  if (!ctx || ctx.state !== 'running') return;
+  const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
+  o.type = 'sine';
+  o.frequency.setValueAtTime(880, t); o.frequency.exponentialRampToValueAtTime(520, t + 0.07);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.12, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+  o.connect(g); g.connect(fxBus); o.start(t); o.stop(t + 0.14);
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!ctx) return;
+  (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {});
+});
+
+// WebSocket client with exponential reconnect. Phase 5 adds rooms and vehicle sync on top.
+// Multiplayer server address, e.g. 'wss://your-server.example.com/ws'.
+// Leave empty to run the menu offline (no server needed).
+const SERVER_URL = '';
+const net = { status: SERVER_URL ? 'connecting' : 'offline', online: 0, configured: Boolean(SERVER_URL) };
+
+const listeners = new Set();
+let retry = 0, timer;
+
+const emit = () => listeners.forEach((fn) => fn(net));
+function onNet(fn) { listeners.add(fn); fn(net); }
+
+function schedule() {
+  retry = Math.min(retry + 1, 5);
+  timer = setTimeout(connect, 800 * 2 ** retry);
+}
+
+function connect() {
+  clearTimeout(timer);
+  if (!SERVER_URL) { net.status = 'offline'; emit(); return; }
+  net.status = 'connecting'; emit();
+  let ws;
+  try { ws = new WebSocket(SERVER_URL); } catch { net.status = 'offline'; emit(); return schedule(); }
+
+  ws.onopen = () => { retry = 0; };
+  ws.onmessage = (e) => {
+    let m;
+    try { m = JSON.parse(e.data); } catch { return; }
+    if (m.type === 'welcome' || m.type === 'presence') {
+      net.status = 'online'; net.online = Number(m.online) || 0; emit();
+    }
+  };
+  ws.onclose = () => { net.status = 'offline'; net.online = 0; emit(); schedule(); };
+  ws.onerror = () => ws.close();
+}
+
+const ORANGE = 0xffb77a, BLUE = 0xa9ddf5, PALE = 0xeaf7fc, INK = 0x253247;
+
+function extrude(shape, depth, bevel, material) {
+  const geo = new ExtrudeGeometry(shape, {
+    depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.7, bevelSegments: 5, curveSegments: 36
+  });
+  geo.translate(0, 0, -depth / 2);
+  return new Mesh(geo, material);
+}
+
+// Original sports-coupe silhouette, built from two extruded side profiles (car faces +x).
+function buildCar() {
+  const car = new Group();
+  const paint = new MeshPhysicalMaterial({ color: ORANGE, metalness: 0.55, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08 });
+  const glass = new MeshPhysicalMaterial({ color: INK, metalness: 0.9, roughness: 0.08, clearcoat: 1 });
+  const rubber = new MeshStandardMaterial({ color: 0x1b2433, roughness: 0.8 });
+  const rim = new MeshStandardMaterial({ color: PALE, metalness: 1, roughness: 0.25 });
+  const lamp = (c, e) => new MeshStandardMaterial({ color: 0xffffff, emissive: c, emissiveIntensity: e });
+
+  const body = new Shape();
+  body.moveTo(-2.3, 0.32); body.lineTo(2.2, 0.32);
+  body.quadraticCurveTo(2.45, 0.36, 2.42, 0.6);
+  body.quadraticCurveTo(2.2, 0.78, 1.4, 0.84);
+  body.bezierCurveTo(0.6, 0.9, -0.8, 0.95, -1.8, 0.92);
+  body.quadraticCurveTo(-2.35, 0.9, -2.38, 0.6);
+  body.quadraticCurveTo(-2.4, 0.4, -2.3, 0.32);
+  car.add(extrude(body, 1.5, 0.14, paint));
+
+  const cabin = new Shape();
+  cabin.moveTo(0.85, 0.82); cabin.bezierCurveTo(0.5, 0.95, 0.25, 1.3, -0.1, 1.36);
+  cabin.lineTo(-0.7, 1.36); cabin.bezierCurveTo(-1.35, 1.32, -1.7, 1.05, -1.95, 0.82);
+  car.add(extrude(cabin, 1.1, 0.1, glass));
+
+  const wing = new Mesh(new BoxGeometry(0.45, 0.05, 1.5), paint); wing.position.set(-2.25, 1.14, 0);
+  car.add(wing);
+  for (const z of [-0.5, 0.5]) {
+    const s = new Mesh(new BoxGeometry(0.06, 0.2, 0.05), paint); s.position.set(-2.2, 1.03, z); car.add(s);
+  }
+  for (const z of [-0.52, 0.52]) {
+    const h = new Mesh(new BoxGeometry(0.12, 0.09, 0.4), lamp(BLUE, 2.5)); h.position.set(2.5, 0.63, z); car.add(h);
+  }
+  const tail = new Mesh(new BoxGeometry(0.08, 0.07, 1.2), lamp(ORANGE, 2.5)); tail.position.set(-2.47, 0.7, 0);
+  car.add(tail);
+
+  const tireGeo = new CylinderGeometry(0.44, 0.44, 0.36, 40); tireGeo.rotateX(Math.PI / 2);
+  const rimGeo = new CylinderGeometry(0.3, 0.3, 0.38, 10); rimGeo.rotateX(Math.PI / 2);
+  for (const x of [1.4, -1.4]) for (const z of [0.92, -0.92]) {
+    const w = new Group(); w.add(new Mesh(tireGeo, rubber), new Mesh(rimGeo, rim)); w.position.set(x, 0.44, z); car.add(w);
+  }
+  car.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return car;
+}
+
+function createStage(canvas) {
+  let renderer;
+  try { renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); }
+  catch { return null; }
+  renderer.setClearColor(0x000000, 0);
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFSoftShadowMap;
+  canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+
+  const scene = new Scene();
+  const pmrem = new PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+
+  const camera = new PerspectiveCamera(30, 1, 0.1, 80);
+
+  const sun = new DirectionalLight(0xffffff, 2.4);
+  sun.position.set(5, 9, 6); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0005; sun.shadow.radius = 4;
+  Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 25 });
+  scene.add(sun);
+
+  const base = new Mesh(new CylinderGeometry(3.5, 3.6, 0.12, 96), new MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }));
+  base.position.y = -0.06; base.receiveShadow = true; scene.add(base);
+  const ring = (r0, r1, color, opacity) => {
+    const m = new Mesh(new RingGeometry(r0, r1, 128), new MeshBasicMaterial({ color, transparent: true, opacity, toneMapped: false }));
+    m.rotation.x = -Math.PI / 2; m.position.y = 0.004; scene.add(m);
+  };
+  ring(3.05, 3.12, BLUE, 0.95); ring(3.3, 3.32, ORANGE, 0.85);
+
+  const car = buildCar(); car.rotation.y = 0.55; scene.add(car);
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let dist = 10.5, tx = 0, ty = 0, px = 0, py = 0, last = performance.now();
+
+  function resize() {
+    const w = window.innerWidth, h = window.innerHeight, wide = w / h > 1.1;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    const fit = 2.8 / (Math.tan(MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
+    dist = wide ? 10.5 : MathUtils.clamp(fit, 11, 24);
+    // Desktop: car sits right of the menu. Phone: car sits in the band between title and buttons.
+    camera.setViewOffset(w, h, wide ? -w * 0.2 : 0, wide ? 0 : h * 0.1, w, h);
+  }
+
+  function setQuality(q) {
+    const cap = { low: 1, medium: 1.5, high: 2 }[q] ?? 1.5;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
+    sun.castShadow = q !== 'low';
+    resize();
+  }
+
+  if (!reduce) {
+    addEventListener('pointermove', (e) => { tx = e.clientX / innerWidth - 0.5; ty = e.clientY / innerHeight - 0.5; }, { passive: true });
+  }
+  addEventListener('resize', resize);
+
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.05); last = now;
+    if (!reduce) car.rotation.y += dt * 0.3;
+    const k = Math.min(dt * 3, 1);
+    px += (tx - px) * k; py += (ty - py) * k;
+    camera.position.set(px * 1.6, dist * 0.17 + 0.8 - py * 0.6, dist);
+    camera.lookAt(0, 0.7, 0);
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  setQuality('medium');
+  requestAnimationFrame(frame);
+  return { setQuality };
+}
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const { profile, settings } = store;
+
+/* Feature registry. Each later phase sets ready: true and supplies run().
+   Until then the button tells the player exactly when it unlocks. */
+const features = {
+  play:   { label: 'Play',            phase: 2, ready: false, run: null },
+  invite: { label: 'Invite Friend',   phase: 5, ready: false, run: null },
+  free:   { label: 'Free World',      phase: 3, ready: false, run: null },
+  track:  { label: 'Track Racing',    phase: 4, ready: false, run: null },
+  drift:  { label: 'Drift Challenge', phase: 4, ready: false, run: null },
+  garage: { label: 'Garage',          phase: 7, ready: false, run: null }
+};
+
+const AVATARS = { sunrise: ['#FFB77A', '#FFFFFF'], sky: ['#A9DDF5', '#EAF7FC'], glow: ['#FFB77A', '#A9DDF5'], dusk: ['#253247', '#A9DDF5'] };
+const displayName = () => profile.name.trim() || 'Driver';
+
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+/* ---- Stage ---- */
+const stage = createStage($('#stage'));
+if (stage) stage.setQuality(settings.quality);
+else { document.body.classList.add('no-webgl'); toast('3D view is unavailable on this device.'); }
+
+/* ---- Profile ---- */
+function paintAvatar(el, key) {
+  const [a, b] = AVATARS[key];
+  el.style.background = `linear-gradient(135deg, ${a}, ${b})`;
+  el.style.color = key === 'dusk' ? '#FFFFFF' : '#253247';
+  el.textContent = displayName()[0].toUpperCase();
+}
+const avatarsEl = $('#avatars');
+Object.keys(AVATARS).forEach((key) => {
+  const b = document.createElement('button');
+  b.className = 'avatar swatch'; b.dataset.avatar = key; b.setAttribute('aria-label', `${key} avatar`);
+  avatarsEl.append(b);
+});
+function renderProfile() {
+  $('#chipName').textContent = displayName();
+  paintAvatar($('#chipAvatar'), profile.avatar);
+  paintAvatar($('#bigAvatar'), profile.avatar);
+  $$('.swatch').forEach((b) => {
+    paintAvatar(b, b.dataset.avatar);
+    b.setAttribute('aria-pressed', String(b.dataset.avatar === profile.avatar));
+  });
+}
+$('#pid').textContent = `#${profile.id.slice(0, 6).toUpperCase()}`;
+$('#nameInput').value = profile.name;
+$('#nameInput').addEventListener('input', (e) => { profile.name = e.target.value.slice(0, 16); renderProfile(); save(); });
+avatarsEl.addEventListener('click', (e) => {
+  const b = e.target.closest('.swatch');
+  if (!b) return;
+  profile.avatar = b.dataset.avatar; renderProfile(); save();
+});
+renderProfile();
+
+/* ---- Settings ---- */
+$$('[data-vol]').forEach((input) => {
+  const key = input.dataset.vol;
+  const paint = () => input.style.setProperty('--v', `${input.value * 100}%`);
+  input.value = settings[key]; paint();
+  input.addEventListener('input', () => { settings[key] = Number(input.value); paint(); applyVolumes(); save(); });
+});
+function markQuality() {
+  $$('[data-quality]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.quality === settings.quality)));
+}
+markQuality();
+$('#quality').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-quality]');
+  if (!b) return;
+  settings.quality = b.dataset.quality; markQuality(); save();
+  if (stage) stage.setQuality(settings.quality);
+});
+
+/* ---- Features ---- */
+function syncFeatures() {
+  $$('[data-feature]').forEach((el) => {
+    const f = features[el.dataset.feature];
+    el.classList.toggle('locked', !f.ready);
+    el.setAttribute('aria-disabled', String(!f.ready));
+    const chip = el.querySelector('.chip');
+    if (chip) { chip.hidden = f.ready; chip.textContent = `Phase ${f.phase}`; }
+  });
+}
+syncFeatures();
+
+/* ---- Global interaction ---- */
+document.addEventListener('click', unlockAudio, { once: true, capture: true });
+document.addEventListener('keydown', unlockAudio, { once: true, capture: true });
+document.addEventListener('click', (e) => {
+  if (e.target.closest('button')) click();
+  const open = e.target.closest('[data-open]');
+  if (open) { const d = $(`#dlg-${open.dataset.open}`); if (!d.open) d.showModal(); return; }
+  if (e.target.closest('[data-close]')) { e.target.closest('dialog').close(); return; }
+  if (e.target.tagName === 'DIALOG') { e.target.close(); return; }
+  const feat = e.target.closest('[data-feature]');
+  if (feat) {
+    const f = features[feat.dataset.feature];
+    if (f.ready && f.run) f.run(); else toast(`${f.label} unlocks in Phase ${f.phase}`);
+  }
+});
+
+/* ---- Online status ---- */
+const LABELS = { online: 'Online', offline: 'Offline', connecting: 'Connecting' };
+onNet((n) => {
+  const s = $('#status');
+  s.dataset.state = n.status;
+  $('.presence i').classList.toggle('on', n.status === 'online');
+  s.querySelector('span').textContent = LABELS[n.status];
+  $('#onlineCount').textContent = n.status === 'online'
+    ? `${n.online} driver${n.online === 1 ? '' : 's'} online now`
+    : n.status === 'connecting' ? 'Connecting…' : n.configured ? 'Server offline. Check your connection.' : 'Multiplayer arrives in Phase 5. Playing offline for now.';
+});
+connect();
+  </script>
+</body>
+</html>
